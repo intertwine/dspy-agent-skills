@@ -69,7 +69,7 @@ metric(
     trace: DSPyTrace | None = None,
     pred_name: str | None = None,
     pred_trace: DSPyTrace | None = None,
-) -> float | dspy.Prediction | str
+) -> float | dspy.Prediction | bool
 ```
 
 Recommended return: `dspy.Prediction(score=float, feedback=str)`. When `pred_name` is set, return feedback targeted at that specific predictor's `pred_trace`. Some upstream GEPA prose describes score/feedback as a dict-like shape, but a literal dict still crashes `dspy.Evaluate`'s parallel aggregator in DSPy 3.2.1 (`TypeError: unsupported operand type(s) for +: 'int' and 'dict'`). GEPA uses `dspy.Evaluate` internally for candidate scoring, so the crash can happen inside GEPA too. `dspy.Prediction` defines `__float__`/`__add__` so it aggregates correctly.

@@ -30,6 +30,13 @@ def _assert_params(name: str, obj: Callable, required: set[str]) -> None:
     _require(not missing, f"{name} missing params: {', '.join(missing)}")
 
 
+class _EchoModule:
+    def __call__(self, question: str):
+        import dspy
+
+        return dspy.Prediction(answer=question)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--expected-version", default="3.2.1")
@@ -110,6 +117,26 @@ def main() -> int:
 
     for name in ("Reasoning", "File", "Code"):
         _require(hasattr(dspy, name), f"dspy.{name} is missing")
+
+    def gepa_metric(gold, pred, trace=None, pred_name=None, pred_trace=None):
+        return dspy.Prediction(score=1.0, feedback=f"ok for {pred_name or 'program'}")
+
+    dspy.GEPA(
+        metric=gepa_metric,
+        auto="light",
+        reflection_lm=dspy.LM("openai/gpt-5", temperature=1.0, max_tokens=32000),
+    )
+
+    def evaluate_metric(gold, pred, trace=None):
+        return dspy.Prediction(score=float(pred.answer == gold.answer), feedback="ok")
+
+    example = dspy.Example(question="ping", answer="ping").with_inputs("question")
+    result = dspy.Evaluate(devset=[example], metric=evaluate_metric)(_EchoModule())
+    _require(result.score == 100.0, "Evaluate did not aggregate Prediction metric score")
+    _require(
+        isinstance(result.results[0][2], dspy.Prediction),
+        "Evaluate did not preserve Prediction metric result",
+    )
 
     print(f"OK: DSPy {version} surface matches dspy-agent-skills expectations.")
     return 0

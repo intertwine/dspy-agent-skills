@@ -196,7 +196,7 @@ With `track_best_outputs=True`, GEPA records, per task, the best prediction seen
 AssertionError: GEPA requires a reflection language model...
 ```
 
-add `reflection_lm=dspy.LM("openai/gpt-4o", temperature=1.0, max_tokens=8000)` to the constructor. `dspy.LM(...)` is a cheap stub until you actually call it, so constructing one doesn't hit the network.
+add `reflection_lm=dspy.LM("openai/gpt-5", temperature=1.0, max_tokens=32000)` to the constructor, or substitute the strongest instruction-following model available on your provider. `dspy.LM(...)` is a cheap stub until you actually call it, so constructing one doesn't hit the network.
 
 ## Next
 

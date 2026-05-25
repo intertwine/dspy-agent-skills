@@ -26,6 +26,8 @@ and caught it in external review. Each guard maps to a specific pitfall:
    `UV_EXCLUDE_NEWER` troubleshooting note we validated locally.
 8. Release-status docs must not regress to claiming all committed example
    artifacts are still historical DSPy 3.1.3 runs after the 3.2 refresh.
+9. Evaluation-harness docs must teach the GEPA-compatible five-argument metric
+   signature and only aggregation-safe metric return shapes.
 
 Rule 2's regex intentionally errs on the side of false positives. To allow an
 intentional anti-pattern mention, put one of the marker words (see
@@ -339,9 +341,38 @@ def test_gepa_reference_current_best_practices():
     assert "20% train / 80% validation" in combined, (
         "GEPA docs should contrast general DSPy split guidance with GEPA guidance."
     )
+    assert "dspy.Prediction | str" not in reference
     assert '"random"' not in reference, (
         "GEPA reference should not teach unsupported component_selector='random'."
     )
+
+
+def test_evaluation_reference_teaches_gepa_safe_metric_contract():
+    """Evaluation docs should not teach return shapes or signatures GEPA/Evaluate reject."""
+    text = _read(SKILLS / "dspy-evaluation-harness" / "reference.md")
+    assert "pred_name: str | None = None" in text
+    assert "pred_trace: DSPyTrace | None = None" in text
+    assert "def judge_metric(gold, pred, trace=None, pred_name=None, pred_trace=None):" in text
+    assert "float | dict" not in text
+    assert "dspy.Prediction | str" not in text
+    assert "dict and string metric returns raise `TypeError`" in text
+
+
+def test_agent_maintainer_docs_point_at_current_dspy_surface():
+    """High-leverage agent docs should stay aligned with the current validation target."""
+    combined = _read(REPO / "AGENTS.md") + "\n" + _read(REPO / "CLAUDE.md")
+    assert "dspy==3.2.1" in combined
+    assert "dspy==3.2.0" not in combined
+    assert "scripts/check_dspy_surface.py" in _read(REPO / "CLAUDE.md")
+
+
+def test_surface_script_has_semantic_metric_probes():
+    """The maintainer script should cover more than import/signature drift."""
+    text = _read(REPO / "scripts" / "check_dspy_surface.py")
+    assert "dspy.GEPA(" in text
+    assert "pred_name=None, pred_trace=None" in text
+    assert "dspy.Evaluate(" in text
+    assert "result.score == 100.0" in text
 
 
 # --- Rule 8: release status docs must not claim all examples are still 3.1.3 -
