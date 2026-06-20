@@ -12,7 +12,7 @@ Retargets the pack from the DSPy 3.2.x line to the 3.3.x line. DSPy 3.3.0b1 (rel
 - **`dspy.ReActV2`** — experimental ReAct rebuilt around native tool calling (`tools: list[Callable | Tool]`, parallel tool calls, preserved provider call IDs). `dspy.ReAct` (v1) is not deprecated and coexists.
 - **Typed, provider-neutral LM boundary** — `dspy.LMRequest`/`dspy.LMResponse`, `BaseLM.forward_contract` (`"legacy"`/`"typed_lm"`), `BaseLM.dump_state()` strips API keys, `BaseLM.load_state(allow_custom_lm_class=...)`.
 - **`dspy.SandboxSerializable`** — custom objects (e.g. DataFrames) can cross into the RLM Pyodide sandbox.
-- **GEPA backend bumped to `gepa[dspy]==0.1.1`.** `detailed_results.candidates`/`best_candidate` are now compiled DSPy modules (were instruction-text dicts) and `val_subscores` is keyed by validation-instance id. The GEPA `__init__` signature is unchanged.
+- **GEPA backend bumped to `gepa[dspy]==0.1.1`.** In `detailed_results`, the per-validation-instance fields (`val_subscores`, `best_outputs_valset`, `per_val_instance_best_candidates`) are now keyed by instance id, and `best_candidate` returns a compiled `Module` (its 3.2.1 type hint said `dict[str, str]`); `candidates` stays `list[Module]`. The GEPA `__init__` signature is unchanged.
 - **Slimmer base install** — `numpy` is now an optional extra (`dspy[numpy]`); `asyncer`/`xxhash`/`typeguard` dropped as direct deps. Minimum Python unchanged (3.10+).
 
 #### Repo changes
@@ -29,10 +29,10 @@ Retargets the pack from the DSPy 3.2.x line to the 3.3.x line. DSPy 3.3.0b1 (rel
 
 ### Validation
 
-- `uv run --with pytest python -m pytest tests/ -v` -> 121 passed
+- `uv run --with pytest python -m pytest tests/ -v` -> 123 passed
 - `env -u UV_EXCLUDE_NEWER uv run --prerelease=allow --with 'dspy==3.3.0b1' --with cryptography python scripts/check_dspy_surface.py --expected-version 3.3.0b1` -> passed (common + 3.3.x)
 - Same surface check against `dspy==3.2.1` -> passed (common; 3.3 probes correctly skipped)
-- All 6 skill examples + 3 end-to-end examples executed via `--dry-run` under DSPy 3.3.0b1
+- All 7 skill examples + 3 end-to-end examples executed via `--dry-run` under DSPy 3.3.0b1
 - Environment note: on this box the system `cryptography` rust binding panics on import, so validation runs add `--with cryptography` to install a working wheel.
 
 ## v0.2.3 — 2026-05-25

@@ -15,8 +15,8 @@ verified it, and how you can reproduce the validation.
   (native tool calling), a typed LM boundary, `SandboxSerializable` for RLM, a
   `gepa[dspy]==0.1.1` backend (GEPA result internals changed), and a slimmer base
   install (`numpy` is now an optional extra).
-- **Result:** 121 tests pass; surface check passes on both DSPy lines; all nine
-  examples dry-run under `3.3.0b1`.
+- **Result:** 123 tests pass; surface check passes on both DSPy lines; all 7 skill
+  examples and 3 end-to-end examples dry-run under `3.3.0b1`.
 
 ## The delta: DSPy 3.2.1 → 3.3.0b1
 
@@ -27,7 +27,7 @@ verified it, and how you can reproduce the validation.
 | ReAct | `dspy.ReAct` only | adds experimental `dspy.ReActV2` (native tool calls, parallel calls, preserved IDs); v1 not deprecated | New cheatsheet row + example |
 | LM boundary | LiteLLM-shaped | typed `dspy.LMRequest`/`dspy.LMResponse`, `BaseLM.forward_contract`, key-safe `dump_state` | Custom-backend reference updated |
 | RLM sandbox | JSON-able values | `dspy.SandboxSerializable` protocol for richer objects | New RLM note |
-| GEPA backend | `gepa[dspy]==0.0.27` | `gepa[dspy]==0.1.1`; `detailed_results.candidates`/`best_candidate` are compiled modules, `val_subscores` keyed by instance id | GEPA reference corrected |
+| GEPA backend | `gepa[dspy]==0.0.27` | `gepa[dspy]==0.1.1`; `detailed_results` per-instance fields (`val_subscores`, `best_outputs_valset`, `per_val_instance_best_candidates`) keyed by instance id; `best_candidate` returns a `Module`; `candidates` stays `list[Module]` | GEPA reference corrected |
 | Base install | `numpy` direct dep | `numpy` optional (`dspy[numpy]`); `asyncer`/`xxhash`/`typeguard` dropped | Install notes added |
 | GEPA `__init__` | — | unchanged | No constructor changes |
 | Python | 3.10+ | 3.10+ | Unchanged |
@@ -82,7 +82,7 @@ This upgrade was run as a multi-agent loop:
 
 ```bash
 # 1. Full validation suite (no API key, no DSPy install needed)
-uv run --with pytest python -m pytest tests/ -v        # 121 passed
+uv run --with pytest python -m pytest tests/ -v        # 123 passed
 
 # 2. Version-aware API surface check against the 3.3.x pre-release
 env -u UV_EXCLUDE_NEWER uv run --prerelease=allow \
@@ -113,8 +113,9 @@ Notes:
 
 - Replace `except litellm.<Error>` around LM calls with `except dspy.LMError` and use
   `dspy.is_retryable_lm_error(e)` for retry decisions.
-- If you read GEPA `detailed_results`, treat `candidates`/`best_candidate` as compiled
-  DSPy modules and `val_subscores` as keyed by validation-instance id.
+- If you read GEPA `detailed_results`, note `best_candidate` now returns a compiled
+  `Module` and the per-instance fields (`val_subscores`, `best_outputs_valset`) are
+  keyed by validation-instance id; `candidates` stays `list[Module]`.
 - If your task code imports NumPy-backed paths, install `dspy[numpy]`.
 - Try `dspy.ReActV2` when your LM supports native tool calling; keep `dspy.ReAct` for
   models/adapters that do not.

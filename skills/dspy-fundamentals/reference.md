@@ -131,7 +131,7 @@ DSPyError
     ├── LMProviderError
     │   ├── LMAuthError / LMBillingError / LMRateLimitError
     │   ├── LMInvalidRequestError → {ContextWindowExceededError, LMUnsupportedModelError}
-    │   ├── LMTimeoutError / LMServerError
+    │   └── LMTimeoutError / LMServerError
     └── LMUnexpectedError
 ```
 

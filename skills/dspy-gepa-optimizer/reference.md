@@ -55,11 +55,12 @@ compile(
 
 Returns the best program found. If `track_stats=True`, the returned module has `.detailed_results` (a `DspyGEPAResult`) with:
 
-- `candidates`: every candidate GEPA proposed. In DSPy 3.3 (`gepa[dspy]==0.1.1`) these are **compiled DSPy modules**, not the instruction-text dicts older prose described.
-- `best_candidate`: the best compiled module (i.e. `candidates[best_idx]`); `best_idx` is also exposed.
-- `val_aggregate_scores`: list of per-candidate aggregate validation scores (Pareto frontier input).
-- `val_subscores`: per-candidate validation scores, keyed by validation-instance id in DSPy 3.3.
-- `best_outputs_valset` (when `track_best_outputs=True`): per-task best predictions seen.
+- `candidates`: every candidate GEPA proposed, as `list[Module]` (unchanged across 3.2.1 / 3.3).
+- `best_candidate`: the best candidate, `candidates[best_idx]`. In DSPy 3.3 (`gepa[dspy]==0.1.1`) its return type is a compiled `Module` — the 3.2.1 type hint said `dict[str, str]`; `best_idx` is also exposed.
+- `val_aggregate_scores`: list of per-candidate aggregate validation scores (Pareto frontier input). Unchanged.
+- `val_subscores`: per-candidate validation subscores. DSPy 3.3 keys these by validation-instance id (`list[dict]`) instead of list-indexed (`list[list]`).
+- `per_val_instance_best_candidates`: also re-keyed by validation-instance id in DSPy 3.3.
+- `best_outputs_valset` (when `track_best_outputs=True`): per-task best predictions seen, likewise keyed by validation-instance id in DSPy 3.3.
 
 There is **no** `candidate_programs` or `reflection_traces` field — use `candidates`.
 

@@ -53,10 +53,12 @@ print("Pareto frontier:", sorted(pareto, reverse=True)[:5])
 optimized.save("optimized_program.json", save_program=False)
 ```
 
-> DSPy 3.3 ships the `gepa[dspy]==0.1.1` backend. In `detailed_results`,
-> `candidates` and `best_candidate` are now **compiled DSPy modules** (previously
-> instruction-text dicts), and `val_subscores` is keyed by validation-instance id.
-> `val_aggregate_scores` and `best_outputs_valset` are unchanged. There is no
+> DSPy 3.3 ships the `gepa[dspy]==0.1.1` backend. In `detailed_results`, the
+> per-validation-instance fields are now **keyed by instance id** instead of
+> list-indexed: `val_subscores`, `per_val_instance_best_candidates`, and
+> `best_outputs_valset` became dict-keyed, and `best_candidate` now returns a
+> compiled `Module` (its 3.2.1 type hint said `dict[str, str]`). `candidates`
+> remains `list[Module]` and `val_aggregate_scores` is unchanged. There is no
 > `candidate_programs` or `reflection_traces` field — use `candidates`.
 
 ## Import paths

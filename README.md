@@ -4,7 +4,7 @@
 
 **Production-grade DSPy 3.3.x skills for coding agents.** A synthesized, spec-compliant pack of five agent skills that turns Claude Code, Codex CLI, and any other [agentskills.io](https://agentskills.io)-compatible agent into a DSPy expert.
 
-- ✅ Validated against DSPy 3.3.0b1 — the current 3.3.x pre-release (the real API, not inferred from stale docs); the taught surface also runs on 3.2.1 stable
+- ✅ Validated against DSPy 3.3.0b1 — the current 3.3.x pre-release (the real API, not inferred from stale docs); the core surface also runs on 3.2.1 stable, while the 3.3-only additions (ReActV2, structured LM errors, `SandboxSerializable`) need 3.3+
 - ✅ Single source of truth for both **Claude Code** and **Codex CLI**
 - ✅ Progressive disclosure (short `SKILL.md` + deep `reference.md`)
 - ✅ Runnable `example_*.py` scripts with offline `--dry-run`
@@ -107,7 +107,7 @@ env -u UV_EXCLUDE_NEWER uv run --prerelease=allow --with 'dspy==3.3.0b1' --with 
 
 ## Compatibility
 
-- **DSPy**: 3.3.x (validated against the 3.3.0b1 pre-release and compatible with 3.2.1 stable; committed example artifacts remain explicitly labeled by the DSPy version that produced them)
+- **DSPy**: 3.3.x (validated against the 3.3.0b1 pre-release; the core surface stays compatible with 3.2.1 stable, while the 3.3-only additions require 3.3+; committed example artifacts remain explicitly labeled by the DSPy version that produced them)
 - **Claude Code**: current (skill spec as of 2026-04-17)
 - **Codex CLI**: current Agent Skills format
 - **Python**: 3.10+
