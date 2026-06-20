@@ -1,6 +1,6 @@
 # `dspy.RLM` — Reference
 
-Source: https://dspy.ai/api/modules/RLM/ (DSPy 3.2.x).
+Source: https://dspy.ai/api/modules/RLM/ (DSPy 3.3.x; validated against the 3.3.0b1 pre-release).
 
 ## Constructor
 
@@ -36,9 +36,16 @@ Default is `dspy.utils.PythonInterpreter`, a Deno-hosted Pyodide WASM sandbox. R
 
 To use a custom runtime, subclass `dspy.utils.CodeInterpreter` and implement `execute(code: str) -> str`.
 
+## Custom sandbox objects (3.3.x)
+
+DSPy 3.3 adds the `dspy.SandboxSerializable` protocol so non-primitive objects (e.g.
+pandas DataFrames) can be passed into the Pyodide sandbox instead of only
+JSON-serializable values. Implement the protocol on your type to hand it to the RLM
+as context or as a tool return value.
+
 ## Tools
 
-Tools are regular Python callables. DSPy introspects type hints and docstrings to expose them to the LLM. In DSPy 3.2.x, tool dispatch is kwargs-only, so use explicit named parameters:
+Tools are regular Python callables. DSPy introspects type hints and docstrings to expose them to the LLM. In DSPy 3.3.x, tool dispatch is kwargs-only, so use explicit named parameters:
 
 ```python
 def read_file(path: str) -> str:

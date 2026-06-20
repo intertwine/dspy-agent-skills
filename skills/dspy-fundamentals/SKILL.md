@@ -1,10 +1,10 @@
 ---
 name: dspy-fundamentals
-description: Write idiomatic DSPy 3.2.x programs — typed Signatures, dspy.Module subclasses, Predict/ChainOfThought/ReAct/ProgramOfThought, and save/load. Use this when starting any new DSPy project or when fixing non-idiomatic DSPy code (hard-coded prompts, ad-hoc string templates, untyped outputs, non-serializable classes).
+description: Write idiomatic DSPy 3.3.x programs — typed Signatures, dspy.Module subclasses, Predict/ChainOfThought/ReAct/ProgramOfThought, and save/load. Use this when starting any new DSPy project or when fixing non-idiomatic DSPy code (hard-coded prompts, ad-hoc string templates, untyped outputs, non-serializable classes).
 when_to_use: User mentions DSPy, writes a file that imports `dspy`, asks to build an LLM pipeline/program/agent with structured inputs/outputs, or requests refactoring of prompt-engineering code into a programmatic framework.
 ---
 
-# DSPy Fundamentals (3.2.x)
+# DSPy Fundamentals (3.3.x)
 
 DSPy is the "PyTorch for prompts" — you declare **Signatures** (typed I/O contracts), compose them into **Modules**, and let optimizers (not you) tune the instructions and few-shot examples. Never write raw prompts.
 
@@ -37,15 +37,22 @@ pred = program(question="What is 2 + 2?")
 print(pred.reasoning, pred.answer)
 ```
 
-## Predictor cheatsheet (DSPy 3.2.x)
+## Predictor cheatsheet (DSPy 3.3.x)
 
 | Predictor | When to use | Adds |
 |---|---|---|
 | `dspy.Predict(sig)` | Simple structured I/O | nothing — just the signature |
 | `dspy.ChainOfThought(sig)` | Reasoning tasks | a `reasoning` output field |
-| `dspy.ReAct(sig, tools=[...], max_iters=20)` | Tool-using agent | Thought/Action/Observation loop |
+| `dspy.ReAct(sig, tools=[...], max_iters=20)` | Tool-using agent | text-parsed Thought/Action/Observation loop |
+| `dspy.ReActV2(sig, tools=[...], max_iters=20)` | Tool-using agent on a native-tool-calling LM | native `tool_calls`, parallel calls, preserved call IDs (experimental) |
 | `dspy.ProgramOfThought(sig, max_iters=3)` | Math/data tasks | generates & runs Python (needs Deno) |
 | `dspy.RLM(sig, ...)` | Long context / codebases | recursive REPL exploration (see `dspy-rlm-module`) |
+
+`dspy.ReActV2` (new in DSPy 3.3, marked experimental) rebuilds ReAct around the LM's
+native tool-calling path: tools may be plain callables or `dspy.Tool` objects, a
+single turn can issue parallel tool calls, and provider tool-call IDs are preserved.
+`dspy.ReAct` (v1) is **not** deprecated — keep it for models/adapters without native
+tool calling. Prefer `ReActV2` when your LM supports function calling.
 
 ## Typed outputs — use Pydantic on fields, not `TypedPredictor`
 
@@ -106,9 +113,36 @@ dspy.configure(
 )
 ```
 
-DSPy 3.2.x warns by default when a module call passes extra input fields or values that don't match the signature's declared types. Treat those warnings as a callsite bug first; if you're intentionally passing pre-serialized values, disable them with `dspy.configure(warn_on_type_mismatch=False)`.
+DSPy 3.3.x warns by default when a module call passes extra input fields or values that don't match the signature's declared types. Treat those warnings as a callsite bug first; if you're intentionally passing pre-serialized values, disable them with `dspy.configure(warn_on_type_mismatch=False)`.
 
 Common provider prefixes: `openai/`, `anthropic/`, `azure/`, `vertex_ai/`, `bedrock/`, `ollama/`. For local Ollama: `dspy.LM("ollama_chat/llama3.1:8b", api_base="http://localhost:11434")`.
+
+## Catch DSPy's structured LM errors (3.3.x)
+
+DSPy 3.3 normalizes provider/LiteLLM failures into a `dspy.DSPyError` → `dspy.LMError`
+hierarchy. Catch `dspy.LMError` (or a specific subclass) instead of raw `litellm.*`
+or provider-SDK exceptions — those no longer propagate unwrapped.
+
+```python
+try:
+    pred = program(question=q)
+except dspy.LMError as e:
+    if dspy.is_retryable_lm_error(e):   # rate limit / timeout / 5xx / transport
+        ...                              # back off and retry
+    raise
+```
+
+Notable subclasses: `LMRateLimitError`, `LMTimeoutError`, `LMServerError`,
+`LMAuthError`, `LMInvalidRequestError`, and `dspy.ContextWindowExceededError`
+(retained, now under `LMInvalidRequestError`). Use `dspy.is_retryable_lm_error(e)`
+rather than matching on provider status codes by hand.
+
+## Install note (3.3.x)
+
+DSPy 3.3 slimmed its base install: `numpy` is now an optional extra. If you use a
+NumPy-backed path (some retrieval/embedding/optimizer code), install
+`pip install "dspy[numpy]"`. The direct `asyncer` / `xxhash` / `typeguard`
+dependencies were also dropped. Minimum Python is unchanged (3.10+).
 
 ## Where to go next
 

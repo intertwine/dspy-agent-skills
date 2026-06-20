@@ -306,8 +306,8 @@ def test_installation_doc_matches_example_runtime():
         "`docs/installation.md` should mention `OPENROUTER_API_KEY` for the "
         "end-to-end examples under `examples/`."
     )
-    assert '"dspy==3.2.1"' in text or "`dspy==3.2.1`" in text, (
-        "`docs/installation.md` should show the tested DSPy 3.2.1 install path."
+    assert '"dspy==3.3.0b1"' in text or "`dspy==3.3.0b1`" in text, (
+        "`docs/installation.md` should show the tested DSPy 3.3.0b1 install path."
     )
     assert "UV_EXCLUDE_NEWER" in text, (
         "`docs/installation.md` should document the `UV_EXCLUDE_NEWER` gotcha "
@@ -321,7 +321,7 @@ def test_installation_doc_matches_example_runtime():
 def test_readme_mentions_current_dspy_surface_check():
     """README should distinguish current API validation from historical artifacts."""
     text = _read(REPO / "README.md")
-    assert "DSPy 3.2.1" in text, "README should mention current DSPy 3.2.1 validation."
+    assert "DSPy 3.3.0b1" in text, "README should mention current DSPy 3.3.0b1 validation."
     assert "scripts/check_dspy_surface.py" in text, (
         "README should document the current DSPy API surface check."
     )
@@ -361,7 +361,8 @@ def test_evaluation_reference_teaches_gepa_safe_metric_contract():
 def test_agent_maintainer_docs_point_at_current_dspy_surface():
     """High-leverage agent docs should stay aligned with the current validation target."""
     combined = _read(REPO / "AGENTS.md") + "\n" + _read(REPO / "CLAUDE.md")
-    assert "dspy==3.2.1" in combined
+    assert "dspy==3.3.0b1" in combined
+    assert "dspy==3.2.1" not in combined
     assert "dspy==3.2.0" not in combined
     assert "scripts/check_dspy_surface.py" in _read(REPO / "CLAUDE.md")
 
@@ -373,6 +374,62 @@ def test_surface_script_has_semantic_metric_probes():
     assert "pred_name=None, pred_trace=None" in text
     assert "dspy.Evaluate(" in text
     assert "result.score == 100.0" in text
+
+
+def test_surface_script_probes_dspy_33_additions():
+    """The surface check should validate the DSPy 3.3 additions the skills teach."""
+    text = _read(REPO / "scripts" / "check_dspy_surface.py")
+    for symbol in (
+        "ReActV2",
+        "LMError",
+        "is_retryable_lm_error",
+        "ContextWindowExceededError",
+        "SandboxSerializable",
+    ):
+        assert symbol in text, (
+            f"scripts/check_dspy_surface.py should probe the 3.3.x symbol {symbol!r}."
+        )
+    # The 3.3 probes must be version-gated so the script still passes on 3.2.1 stable.
+    assert "(3, 3)" in text, (
+        "3.3.x probes should be gated behind a `>= (3, 3)` version check so the "
+        "common surface still validates on the 3.2.1 stable wheel."
+    )
+
+
+def test_gepa_docs_do_not_teach_stale_result_fields():
+    """`DspyGEPAResult` exposes `candidates`, never `candidate_programs`/`reflection_traces`.
+
+    Scoped to the GEPA skill's prose files (not `example_*.py`): a `BetterTogether`
+    result legitimately exposes `.candidate_programs`, so we only flag the stale
+    `detailed_results.<field>` access pattern in the GEPA teaching docs.
+    """
+    gepa_dir = SKILLS / "dspy-gepa-optimizer"
+    offenders: list[str] = []
+    for name in ("SKILL.md", "reference.md"):
+        path = gepa_dir / name
+        for i, line in enumerate(_read(path).splitlines(), 1):
+            if re.search(r"detailed_results\.(candidate_programs|reflection_traces)", line):
+                offenders.append(f"{path.relative_to(REPO)}:{i}: {line.strip()}")
+    assert not offenders, (
+        "GEPA docs teach a stale `detailed_results` field. Use `.candidates` "
+        "(compiled modules in DSPy 3.3):\n  " + "\n  ".join(offenders)
+    )
+
+
+def test_fundamentals_teaches_dspy_33_surface():
+    """Fundamentals should teach ReActV2 and the structured LM error hierarchy."""
+    combined = (
+        _read(SKILLS / "dspy-fundamentals" / "SKILL.md")
+        + "\n"
+        + _read(SKILLS / "dspy-fundamentals" / "reference.md")
+    )
+    assert "ReActV2" in combined, "fundamentals should document dspy.ReActV2 (3.3.x)."
+    assert "dspy.LMError" in combined, (
+        "fundamentals should teach catching dspy.LMError instead of raw provider errors."
+    )
+    assert "is_retryable_lm_error" in combined, (
+        "fundamentals should mention dspy.is_retryable_lm_error for retry decisions."
+    )
 
 
 # --- Rule 8: release status docs must not claim all examples are still 3.1.3 -

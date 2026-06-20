@@ -1,6 +1,6 @@
 # `dspy.GEPA` — Full Reference
 
-Source: https://dspy.ai/api/optimizers/GEPA/overview/ (DSPy 3.2.1 surface verified May 2026).
+Source: https://dspy.ai/api/optimizers/GEPA/overview/ (DSPy 3.3.x surface; validated against the 3.3.0b1 pre-release, June 2026). DSPy 3.3 ships the `gepa[dspy]==0.1.1` backend.
 
 ## Location
 
@@ -53,12 +53,16 @@ compile(
 ) -> dspy.Module
 ```
 
-Returns the best program found. If `track_stats=True`, the returned module has `.detailed_results` with:
+Returns the best program found. If `track_stats=True`, the returned module has `.detailed_results` (a `DspyGEPAResult`) with:
 
-- `val_aggregate_scores`: list of Pareto frontier scores.
-- `candidate_programs`: every candidate GEPA proposed.
-- `best_outputs_valset` (when `track_best_outputs=True`): per-task best predictions seen.
-- `reflection_traces`: record of LM reflections.
+- `candidates`: every candidate GEPA proposed, as `list[Module]` (unchanged across 3.2.1 / 3.3).
+- `best_candidate`: the best candidate, `candidates[best_idx]`. In DSPy 3.3 (`gepa[dspy]==0.1.1`) its return type is a compiled `Module` — the 3.2.1 type hint said `dict[str, str]`; `best_idx` is also exposed.
+- `val_aggregate_scores`: list of per-candidate aggregate validation scores (Pareto frontier input). Unchanged.
+- `val_subscores`: per-candidate validation subscores. DSPy 3.3 keys these by validation-instance id (`list[dict]`) instead of list-indexed (`list[list]`).
+- `per_val_instance_best_candidates`: also re-keyed by validation-instance id in DSPy 3.3.
+- `best_outputs_valset` (when `track_best_outputs=True`): per-task best predictions seen, likewise keyed by validation-instance id in DSPy 3.3.
+
+There is **no** `candidate_programs` or `reflection_traces` field — use `candidates`.
 
 ## Metric contract
 
@@ -72,7 +76,7 @@ metric(
 ) -> float | dspy.Prediction | bool
 ```
 
-Recommended return: `dspy.Prediction(score=float, feedback=str)`. When `pred_name` is set, return feedback targeted at that specific predictor's `pred_trace`. Some upstream GEPA prose describes score/feedback as a dict-like shape, but a literal dict still crashes `dspy.Evaluate`'s parallel aggregator in DSPy 3.2.1 (`TypeError: unsupported operand type(s) for +: 'int' and 'dict'`). GEPA uses `dspy.Evaluate` internally for candidate scoring, so the crash can happen inside GEPA too. `dspy.Prediction` defines `__float__`/`__add__` so it aggregates correctly.
+Recommended return: `dspy.Prediction(score=float, feedback=str)`. When `pred_name` is set, return feedback targeted at that specific predictor's `pred_trace`. Some upstream GEPA prose describes score/feedback as a dict-like shape, but a literal dict still crashes `dspy.Evaluate`'s parallel aggregator in DSPy 3.3.x (`TypeError: unsupported operand type(s) for +: 'int' and 'dict'`). GEPA uses `dspy.Evaluate` internally for candidate scoring, so the crash can happen inside GEPA too. `dspy.Prediction` defines `__float__`/`__add__` so it aggregates correctly.
 
 ## `component_selector` options
 
@@ -92,9 +96,9 @@ dspy.GEPA(..., log_dir="./gepa_logs", use_wandb=True, use_mlflow=True)
 
 Writes per-round artifacts: `candidates/<id>.json`, `scores.jsonl`, `reflections/`. Resume by pointing `log_dir` at the same path.
 
-## `dspy.BetterTogether` in 3.2.x
+## `dspy.BetterTogether` in 3.3.x
 
-DSPy 3.2.x expanded `dspy.BetterTogether` from a fixed prompt/weight pair into an arbitrary optimizer-chain wrapper:
+DSPy expanded `dspy.BetterTogether` from a fixed prompt/weight pair into an arbitrary optimizer-chain wrapper:
 
 ```python
 optimizer = dspy.BetterTogether(
@@ -111,7 +115,7 @@ optimized = optimizer.compile(
 )
 ```
 
-The strategy keys come directly from the constructor kwargs (`bootstrap`, `gepa`, etc.), and `BetterTogether` evaluates each stage on the valset before returning the best program. Pass `strategy=` explicitly for named stages: DSPy 3.2.1's default remains `"p -> w -> p"`, which assumes your optimizer keys are literally `p` and `w`.
+The strategy keys come directly from the constructor kwargs (`bootstrap`, `gepa`, etc.), and `BetterTogether` evaluates each stage on the valset before returning the best program. Pass `strategy=` explicitly for named stages: the default remains `"p -> w -> p"`, which assumes your optimizer keys are literally `p` and `w`.
 
 ## Tuning guide
 
@@ -131,5 +135,5 @@ For most prompt optimizers, the DSPy docs recommend a validation-heavy split suc
 
 - `dspy.MIPROv2` — Bayesian optimization over instructions + demos; best for large trainsets and scalar metrics.
 - `dspy.BootstrapFewShot` — vanilla few-shot extraction; fast, low-signal.
-- `dspy.BetterTogether` — as of DSPy 3.2.x, chains arbitrary named optimizers via `**optimizers` and a strategy string.
+- `dspy.BetterTogether` — chains arbitrary named optimizers via `**optimizers` and a strategy string.
 - `dspy.SIMBA` — simpler reflective optimizer, lighter-weight than GEPA; useful for quick reflective exploration before a full GEPA run.

@@ -1,16 +1,28 @@
 #!/usr/bin/env python
 """Validate the DSPy API surface this skill pack teaches.
 
-Run with an explicit DSPy wheel, for example:
+The skills target the DSPy 3.3.x line (validated against the 3.3.0b1
+pre-release) while remaining compatible with the 3.2.1 stable surface. This
+script always validates the common surface and additionally validates the
+3.3.x additions (ReActV2, the structured LM exception hierarchy, native
+tool-call primitives, the typed LM boundary, RLM sandbox serialization) when
+run against DSPy >= 3.3.
 
-    env -u UV_EXCLUDE_NEWER uv run --with dspy==3.2.1 \
-        python scripts/check_dspy_surface.py --expected-version 3.2.1
+Because 3.3.0b1 is a pre-release, plain ``uv run --with dspy`` resolves the
+3.2.1 stable wheel; pin the pre-release explicitly to exercise the 3.3 probes.
+On environments whose system ``cryptography`` build is unusable, add
+``--with cryptography`` so a working wheel is installed:
+
+    env -u UV_EXCLUDE_NEWER uv run --prerelease=allow \
+        --with 'dspy==3.3.0b1' --with cryptography \
+        python scripts/check_dspy_surface.py
 """
 
 from __future__ import annotations
 
 import argparse
 import inspect
+import re
 import sys
 from collections.abc import Callable
 
@@ -30,6 +42,14 @@ def _assert_params(name: str, obj: Callable, required: set[str]) -> None:
     _require(not missing, f"{name} missing params: {', '.join(missing)}")
 
 
+def _version_tuple(version: str) -> tuple[int, int]:
+    """Parse the leading ``major.minor`` from a version like ``3.3.0b1``."""
+    match = re.match(r"(\d+)\.(\d+)", version or "")
+    if not match:
+        return (0, 0)
+    return (int(match.group(1)), int(match.group(2)))
+
+
 class _EchoModule:
     def __call__(self, question: str):
         import dspy
@@ -37,19 +57,7 @@ class _EchoModule:
         return dspy.Prediction(answer=question)
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--expected-version", default="3.2.1")
-    args = parser.parse_args()
-
-    import dspy
-
-    version = getattr(dspy, "__version__", None)
-    _require(
-        version == args.expected_version,
-        f"Expected dspy {args.expected_version}, got {version!r}",
-    )
-
+def _check_common_surface(dspy) -> None:
     _assert_params(
         "dspy.GEPA",
         dspy.GEPA,
@@ -75,6 +83,24 @@ def main() -> int:
     _require(
         str(_params(dspy.GEPA)["candidate_selection_strategy"].default) == "pareto",
         "dspy.GEPA candidate_selection_strategy default changed",
+    )
+
+    # GEPA's detailed_results (DspyGEPAResult) exposes `candidates`, not the
+    # `candidate_programs`/`reflection_traces` names some prose invents.
+    from dspy.teleprompt.gepa.gepa import DspyGEPAResult
+
+    gepa_result_fields = {f.name for f in __import__("dataclasses").fields(DspyGEPAResult)}
+    _require(
+        "candidates" in gepa_result_fields,
+        "DspyGEPAResult should expose a `candidates` field",
+    )
+    _require(
+        "candidate_programs" not in gepa_result_fields,
+        "DspyGEPAResult has no `candidate_programs` field — do not teach it",
+    )
+    _require(
+        "val_subscores" in gepa_result_fields and "val_aggregate_scores" in gepa_result_fields,
+        "DspyGEPAResult should expose `val_subscores` and `val_aggregate_scores`",
     )
 
     better_together_params = _params(dspy.BetterTogether)
@@ -118,6 +144,12 @@ def main() -> int:
     for name in ("Reasoning", "File", "Code"):
         _require(hasattr(dspy, name), f"dspy.{name} is missing")
 
+    # RLM default stdout cap is 10_000 (not the older 100_000).
+    _require(
+        _params(dspy.RLM.__init__)["max_output_chars"].default == 10_000,
+        "dspy.RLM max_output_chars default should be 10_000",
+    )
+
     def gepa_metric(gold, pred, trace=None, pred_name=None, pred_trace=None):
         return dspy.Prediction(score=1.0, feedback=f"ok for {pred_name or 'program'}")
 
@@ -138,7 +170,80 @@ def main() -> int:
         "Evaluate did not preserve Prediction metric result",
     )
 
-    print(f"OK: DSPy {version} surface matches dspy-agent-skills expectations.")
+
+def _check_dspy_33_surface(dspy) -> None:
+    """Probes for surface added in the DSPy 3.3.x line."""
+    # ReActV2 — experimental native-tool-calling ReAct; v1 still present.
+    _require(hasattr(dspy, "ReActV2"), "dspy.ReActV2 is missing")
+    _require(hasattr(dspy, "ReAct"), "dspy.ReAct (v1) should still exist")
+    _assert_params("dspy.ReActV2", dspy.ReActV2.__init__, {"signature", "tools", "max_iters"})
+
+    # Native tool-call primitives.
+    for name in ("Tool", "ToolCall", "ToolCalls"):
+        _require(hasattr(dspy, name), f"dspy.{name} is missing")
+
+    # Typed, provider-neutral LM boundary.
+    for name in ("LMRequest", "LMResponse", "BaseLM"):
+        _require(hasattr(dspy, name), f"dspy.{name} is missing")
+
+    # Structured LM exception hierarchy.
+    for name in (
+        "DSPyError",
+        "LMError",
+        "LMProviderError",
+        "LMRateLimitError",
+        "LMTimeoutError",
+        "LMInvalidRequestError",
+        "ContextWindowExceededError",
+        "is_retryable_lm_error",
+    ):
+        _require(hasattr(dspy, name), f"dspy.{name} is missing")
+
+    _require(
+        issubclass(dspy.LMError, dspy.DSPyError),
+        "dspy.LMError should subclass dspy.DSPyError",
+    )
+    _require(
+        issubclass(dspy.ContextWindowExceededError, dspy.LMInvalidRequestError),
+        "ContextWindowExceededError should re-parent under LMInvalidRequestError",
+    )
+    _require(
+        callable(dspy.is_retryable_lm_error),
+        "dspy.is_retryable_lm_error should be callable",
+    )
+
+    # Custom RLM sandbox objects.
+    _require(hasattr(dspy, "SandboxSerializable"), "dspy.SandboxSerializable is missing")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--expected-version",
+        default=None,
+        help="If set, assert dspy.__version__ matches exactly (e.g. 3.3.0b1).",
+    )
+    args = parser.parse_args()
+
+    import dspy
+
+    version = getattr(dspy, "__version__", None)
+    if args.expected_version is not None:
+        _require(
+            version == args.expected_version,
+            f"Expected dspy {args.expected_version}, got {version!r}",
+        )
+
+    _check_common_surface(dspy)
+
+    major_minor = _version_tuple(version or "")
+    if major_minor >= (3, 3):
+        _check_dspy_33_surface(dspy)
+        scope = "common + 3.3.x"
+    else:
+        scope = "common (3.2.x; pin dspy>=3.3 to exercise 3.3.x probes)"
+
+    print(f"OK: DSPy {version} surface matches dspy-agent-skills expectations [{scope}].")
     return 0
 
 
