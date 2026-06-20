@@ -4,7 +4,7 @@ Guidance for Claude Code (or any agent) working inside this repo.
 
 ## What this repo is
 
-A pack of five agent skills that teaches coding agents to build, optimize, and ship DSPy 3.2.x programs. It is designed to install cleanly into both **Claude Code** (`~/.claude/skills/`) and **Codex CLI** (`~/.agents/skills/`).
+A pack of five agent skills that teaches coding agents to build, optimize, and ship DSPy 3.3.x programs. It is designed to install cleanly into both **Claude Code** (`~/.claude/skills/`) and **Codex CLI** (`~/.agents/skills/`).
 
 The skills themselves are in `skills/<name>/SKILL.md`. The product is Markdown; Python files in `skills/*/example_*.py` are runnable smoke tests, not library code.
 
@@ -27,8 +27,8 @@ uv run --with pytest python -m pytest tests/ -v
 # Smoke-test every example offline (no API key needed)
 for f in skills/*/example_*.py; do uv run --with dspy python "$f" --dry-run; done
 
-# Validate the live DSPy API surface taught by these skills
-env -u UV_EXCLUDE_NEWER uv run --with dspy==3.2.1 python scripts/check_dspy_surface.py
+# Validate the live DSPy API surface taught by these skills (3.3.x line)
+env -u UV_EXCLUDE_NEWER uv run --prerelease=allow --with 'dspy==3.3.0b1' --with cryptography python scripts/check_dspy_surface.py --expected-version 3.3.0b1
 
 # Install skills locally into Claude Code and Codex (symlinks, idempotent)
 ./scripts/install.sh
@@ -41,11 +41,13 @@ cd skills/dspy-advanced-workflow
 OPENAI_API_KEY=... uv run --with dspy python example_pipeline.py --auto light
 ```
 
-If `uv run --with dspy` unexpectedly resolves an older DSPy release, check for `UV_EXCLUDE_NEWER` or another resolver policy that hides recent uploads. For an exact DSPy 3.2.1 validation run, use:
+`dspy==3.3.0b1` is a pre-release, so `uv run --with dspy` resolves the 3.2.1 stable wheel by default — pass `--prerelease=allow --with 'dspy==3.3.0b1'` to exercise the 3.3.x surface. If `uv run` still resolves an older DSPy, check for `UV_EXCLUDE_NEWER` or another resolver policy that hides recent uploads. For an exact DSPy 3.3.0b1 validation run, use:
 
 ```bash
-env -u UV_EXCLUDE_NEWER uv run --with dspy==3.2.1 python -c 'import dspy; print(dspy.__version__)'
+env -u UV_EXCLUDE_NEWER uv run --prerelease=allow --with 'dspy==3.3.0b1' --with cryptography python -c 'import dspy; print(dspy.__version__)'
 ```
+
+DSPy 3.3 made `numpy` an optional extra (`dspy[numpy]`) and dropped `asyncer`/`xxhash`/`typeguard`; the skill examples don't import numpy directly, so the bare `--with dspy` smoke test still works. The `--with cryptography` flag is only needed on environments whose system `cryptography` build panics on import.
 
 ## Authoring / editing conventions
 
@@ -68,7 +70,7 @@ Keep `SKILL.md` focused and under ~500 lines. Push deep API detail into `referen
 
 ### Grounding claims
 
-Every DSPy API claim must be verifiable against https://dspy.ai/ for DSPy 3.2.x. If you update a signature or parameter, re-check the docs and update `reference.md` in lockstep.
+Every DSPy API claim must be verifiable against https://dspy.ai/ for DSPy 3.3.x. If you update a signature or parameter, re-check the docs and update `reference.md` in lockstep.
 
 ### When adding a new skill
 
@@ -86,7 +88,7 @@ Per the project-wide policy: grep for the same anti-pattern across all skills. I
 
 ## Gotchas
 
-- **`dspy.GEPA` asserts `reflection_lm is not None` at construction time**, not compile time. Dry-run code paths must construct a stub `dspy.LM(...)` (no network call on construction).
+- **`dspy.GEPA` requires `reflection_lm` *or* a custom `instruction_proposer` at construction time**, not compile time (raises "GEPA requires a reflection language model, or custom instruction proposer to be provided"). Dry-run code paths must construct a stub `dspy.LM(...)` (no network call on construction).
 - **`dspy.RLM` needs Deno** for its default Pyodide/WASM interpreter.
 - **`SKILL.md` case is enforced** — `skill.md` or `Skill.md` won't be loaded by Claude Code.
 - **Plugin vs. skill metadata**: version/author metadata belongs in `.claude-plugin/plugin.json`, not in individual `SKILL.md` files.

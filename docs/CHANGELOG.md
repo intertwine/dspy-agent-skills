@@ -1,5 +1,40 @@
 # Changelog
 
+## v0.3.0 — 2026-06-20
+
+### DSPy 3.3.x upgrade (validated against the 3.3.0b1 pre-release)
+
+Retargets the pack from the DSPy 3.2.x line to the 3.3.x line. DSPy 3.3.0b1 (released 2026-05-28) is the current latest release; it is a pre-release, so validation pins it explicitly. The taught surface remains compatible with 3.2.1 stable — the version-aware surface check validates the common surface on both and the 3.3 additions on 3.3+.
+
+#### What changed in DSPy 3.3 (delta vs. 3.2.1)
+
+- **Structured LM exception hierarchy.** Provider/LiteLLM failures are normalized into `dspy.DSPyError` → `dspy.LMError` and subclasses (`LMRateLimitError`, `LMTimeoutError`, `LMServerError`, `LMAuthError`, `LMInvalidRequestError`, …), plus `dspy.is_retryable_lm_error`. `dspy.ContextWindowExceededError` is retained, now re-parented under `LMInvalidRequestError`. Breaking: code catching raw `litellm.*`/provider exceptions must now catch `dspy.LMError`.
+- **`dspy.ReActV2`** — experimental ReAct rebuilt around native tool calling (`tools: list[Callable | Tool]`, parallel tool calls, preserved provider call IDs). `dspy.ReAct` (v1) is not deprecated and coexists.
+- **Typed, provider-neutral LM boundary** — `dspy.LMRequest`/`dspy.LMResponse`, `BaseLM.forward_contract` (`"legacy"`/`"typed_lm"`), `BaseLM.dump_state()` strips API keys, `BaseLM.load_state(allow_custom_lm_class=...)`.
+- **`dspy.SandboxSerializable`** — custom objects (e.g. DataFrames) can cross into the RLM Pyodide sandbox.
+- **GEPA backend bumped to `gepa[dspy]==0.1.1`.** `detailed_results.candidates`/`best_candidate` are now compiled DSPy modules (were instruction-text dicts) and `val_subscores` is keyed by validation-instance id. The GEPA `__init__` signature is unchanged.
+- **Slimmer base install** — `numpy` is now an optional extra (`dspy[numpy]`); `asyncer`/`xxhash`/`typeguard` dropped as direct deps. Minimum Python unchanged (3.10+).
+
+#### Repo changes
+
+- Retargeted README, all five `SKILL.md` + `reference.md`, manifests, `CLAUDE.md`, `AGENTS.md`, and `docs/{installation,usage}.md` from DSPy 3.2.x to 3.3.x (validation pinned to 3.3.0b1).
+- `dspy-fundamentals`: added a `dspy.ReActV2` cheatsheet row, a "Catch DSPy's structured LM errors" section, the typed-LM-boundary notes, and the numpy-optional install note; reconciled the existing `ContextWindowExceededError` guidance with the new hierarchy.
+- `dspy-gepa-optimizer`: documented the `gepa[dspy]==0.1.1` result-internals change, corrected a pre-existing doc bug (the reference taught `candidate_programs`/`reflection_traces`, which were never real `DspyGEPAResult` fields — the field is `candidates`), and fixed the construction gotcha to "`reflection_lm` **or** `instruction_proposer`".
+- `dspy-rlm-module`: documented `dspy.SandboxSerializable`.
+- Added `skills/dspy-fundamentals/example_reactv2.py` (dry-run-capable) for the headline 3.3 feature and registered it in `docs/usage.md`.
+- `scripts/check_dspy_surface.py`: now version-aware — validates the common surface always and the 3.3 additions (ReActV2, exception hierarchy + `is_retryable_lm_error`, `Tool`/`ToolCall`/`ToolCalls`, `LMRequest`/`LMResponse`, `SandboxSerializable`, `DspyGEPAResult.candidates`) when run against DSPy ≥ 3.3. `--expected-version` is now optional.
+- New regression guards: surface-script 3.3 probes, a scoped guard against stale `detailed_results.candidate_programs`/`reflection_traces` in GEPA docs, and a guard that fundamentals teaches `dspy.LMError`/`is_retryable_lm_error`/`ReActV2`. Updated the version-coupled assertions (installation doc, README, agent-maintainer docs) to 3.3.0b1.
+- Bumped version to `0.3.0` in `plugin.json`, `marketplace.json`, and `README.md`.
+- Example artifacts under `examples/` are intentionally kept as historical runs (labeled by the DSPy version that produced them); they were not re-benchmarked for this release.
+
+### Validation
+
+- `uv run --with pytest python -m pytest tests/ -v` -> 121 passed
+- `env -u UV_EXCLUDE_NEWER uv run --prerelease=allow --with 'dspy==3.3.0b1' --with cryptography python scripts/check_dspy_surface.py --expected-version 3.3.0b1` -> passed (common + 3.3.x)
+- Same surface check against `dspy==3.2.1` -> passed (common; 3.3 probes correctly skipped)
+- All 6 skill examples + 3 end-to-end examples executed via `--dry-run` under DSPy 3.3.0b1
+- Environment note: on this box the system `cryptography` rust binding panics on import, so validation runs add `--with cryptography` to install a working wheel.
+
 ## v0.2.3 — 2026-05-25
 
 ### DSPy 3.2.1 refresh

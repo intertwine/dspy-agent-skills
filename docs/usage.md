@@ -78,7 +78,7 @@ print("Optimized:", evaluator(optimized).score)
 optimized.save("program.json", save_program=False)
 ```
 
-On DSPy 3.2.x, module calls now warn by default when you pass extra input fields or values that don't match the signature's declared types. Treat those warnings as a callsite bug first; only disable them with `dspy.configure(warn_on_type_mismatch=False)` when you intentionally pass pre-serialized values.
+On DSPy 3.3.x, module calls warn by default when you pass extra input fields or values that don't match the signature's declared types. Treat those warnings as a callsite bug first; only disable them with `dspy.configure(warn_on_type_mismatch=False)` when you intentionally pass pre-serialized values.
 
 ## Running the bundled example scripts
 
@@ -87,6 +87,7 @@ Each skill folder contains a runnable `example_*.py` with a `--dry-run` flag tha
 ```bash
 cd skills/dspy-fundamentals
 uv run python example_qa.py --dry-run
+uv run python example_reactv2.py --dry-run   # DSPy 3.3 native-tool-calling ReAct
 
 cd ../dspy-evaluation-harness
 uv run python example_metric.py --dry-run
@@ -109,7 +110,7 @@ Live runs require `OPENAI_API_KEY` (or equivalent for the chosen `--model`).
 Before changing skill guidance for a new DSPy release, verify the live wheel instead of inferring from prose docs:
 
 ```bash
-env -u UV_EXCLUDE_NEWER uv run --with dspy==3.2.1 python scripts/check_dspy_surface.py
+env -u UV_EXCLUDE_NEWER uv run --prerelease=allow --with 'dspy==3.3.0b1' --with cryptography python scripts/check_dspy_surface.py --expected-version 3.3.0b1
 ```
 
 ## Getting help

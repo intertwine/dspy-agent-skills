@@ -1,6 +1,6 @@
-"""DSPy 3.2.x BetterTogether chaining demo.
+"""DSPy 3.3.x BetterTogether chaining demo.
 
-This example showcases DSPy 3.2.0's generalized BetterTogether API, where
+This example showcases DSPy's generalized BetterTogether API, where
 named optimizers are passed as keyword arguments and chained via a strategy
 string. The --dry-run path constructs the whole setup without calling an LM.
 

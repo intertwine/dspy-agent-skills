@@ -85,11 +85,12 @@ Then: `dspy.GEPA(metric=..., ...).compile(student=RepoAuditor(), trainset=..., v
 ## Practical tips
 
 - **Budget carefully.** A single RLM call can issue dozens of sub-LM calls. Keep `max_llm_calls` tight (20–50) in production; raise for research.
-- **The default stdout cap is smaller in DSPy 3.2.x.** `max_output_chars` now defaults to `10_000`; raise it deliberately if your REPL tools print large tables or document slices.
+- **Mind the stdout cap.** `max_output_chars` defaults to `10_000`; raise it deliberately if your REPL tools print large tables or document slices.
 - **Use a cheap `sub_lm`.** The outer LM orchestrates; inner calls (summarize, filter, score) don't need the flagship model.
 - **Pass data as kwargs, not in the instruction.** `rlm(context=huge_string, query="...")` lets the REPL treat `context` as a Python variable. Avoid concatenating it into the prompt.
 - **`verbose=True` while debugging.** Prints every REPL step — invaluable when the RLM appears to hang or loop.
-- **Custom tools** are regular Python callables passed via `tools=[...]`; they are exposed inside the sandbox. Useful for `read_file`, `grep`, `vector_search`, etc. In DSPy 3.2.x they are invoked by keyword, so give them named, typed parameters rather than positional-only signatures.
+- **Custom tools** are regular Python callables passed via `tools=[...]`; they are exposed inside the sandbox. Useful for `read_file`, `grep`, `vector_search`, etc. In DSPy 3.3.x they are invoked by keyword, so give them named, typed parameters rather than positional-only signatures.
+- **Custom sandbox objects (3.3.x).** DSPy 3.3 adds the `dspy.SandboxSerializable` protocol so richer objects (e.g. DataFrames) can cross into the Pyodide sandbox instead of only primitive/JSON-able values. Implement the protocol on a class to hand it to the RLM as context or a tool result.
 - **Deno install is required.** Missing Deno is the #1 RLM error. Check `which deno` before reporting bugs.
 
 ## Security note
